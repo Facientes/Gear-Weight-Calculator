@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>장비 중량 계산기</title>
+  <style>
+    :root {
+      /* Palette */
+      --bg: #D7D8C8;      /* 배경 크림 */
+      --card: #C9CBB8;    /* 카드 크림 */
+      --text: #1F2815;    /* 진한 올리브 */
+      --muted: #5D6251;   /* 중간 올리브 */
+
+      /* Derived */
+      --line: rgba(31, 40, 21, 0.28);
+      --line-strong: rgba(31, 40, 21, 0.42);
+      --field: rgba(255, 255, 255, 0.55);
+      --field-border: rgba(31, 40, 21, 0.25);
+      --focus: rgba(31, 40, 21, 0.45);
+
+      --danger: #8A2F2F;
+      --ok: #1F2815;
+      --btn: rgba(31, 40, 21, 0.10);
+      --btn-border: rgba(31, 40, 21, 0.35);
+      --btn-hover: rgba(31, 40, 21, 0.14);
+      --btn-danger: rgba(138, 47, 47, 0.10);
+      --btn-danger-border: rgba(138, 47, 47, 0.35);
+      --btn-danger-hover: rgba(138, 47, 47, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Noto Sans KR, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+
+    .wrap { max-width: 980px; margin: 0 auto; }
+
+    h1 {
+      margin: 0 0 12px 0;
+      font-size: 22px;
+      letter-spacing: -0.2px;
+      color: var(--text);
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 860px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+      .total-card { grid-column: span 2; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 8px 18px rgba(31,40,21,0.10);
+    }
+
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px dashed rgba(31,40,21,0.22);
+    }
+    .row:last-child { border-bottom: none; }
+
+    label {
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--field-border);
+      background: var(--field);
+      color: var(--text);
+      outline: none;
+    }
+    input[type="text"]::placeholder {
+      color: rgba(93,98,81,0.85);
+    }
+    input[type="text"]:focus {
+      border-color: var(--focus);
+      box-shadow: 0 0 0 3px rgba(31,40,21,0.12);
+    }
+
+    .accessory-controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 1px solid var(--btn-border);
+      background: var(--btn);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover {
+      background: var(--btn-hover);
+    }
+    button.danger {
+      border-color: var(--btn-danger-border);
+      background: var(--btn-danger);
+      color: var(--danger);
+    }
+    button.danger:hover {
+      background: var(--btn-danger-hover);
+    }
+
+    .total {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .total .value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      color: var(--text);
+    }
+    .total .sub {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .status .warn { color: var(--danger); }
+    .status .ok { color: var(--text); }
+
+    .footer {
+      margin-top: 14px;
+      font-size: 12px;
+      color: rgba(93,98,81,0.9);
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <h1>장비 중량 계산기</h1>
+    <div class="hint">
+      입력 예시: <span class="mono">850g</span>, <span class="mono">1.25kg</span>, <span class="mono">0.9</span>(기본 단위 kg), <span class="mono">1200</span>(kg로 처리됨)<br/>
+      단위를 붙이지 않으면 <b>kg</b>로 처리합니다. 총합은 kg과 g 둘 다 표시합니다.
+    </div>
+
+    <div class="grid">
+      <section class="card" id="baseCard">
+        <h2>기본 품목</h2>
+
+        <div class="row">
+          <label for="base-pack">배낭</label>
+          <input id="base-pack" type="text" inputmode="decimal" placeholder="예: 1.6kg 또는 1600g" data-group="base">
+        </div>
+
+        <div class="row">
+          <label for="base-tent">텐트</label>
+          <input id="base-tent" type="text" inputmode="decimal" placeholder="예: 1.2kg 또는 1200g" data-group="base">
+        </div>
+
+        <div class="row">
+          <label for="base-sleepingbag">침낭</label>
+          <input id="base-sleepingbag" type="text" inputmode="decimal" placeholder="예: 900g 또는 0.9kg" data-group="base">
+        </div>
+
+        <div class="row">
+          <label for="base-mat">매트</label>
+          <input id="base-mat" type="text" inputmode="decimal" placeholder="예: 450g 또는 0.45kg" data-group="base">
+        </div>
+      </section>
+
+      <section class="card" id="extraCard">
+        <h2>추가 품목</h2>
+
+        <div class="row">
+          <label for="extra-stove">버너</label>
+          <input id="extra-stove" type="text" inputmode="decimal" placeholder="예: 75g" data-group="extra">
+        </div>
+
+        <div class="row">
+          <label for="extra-cookset">코펠</label>
+          <input id="extra-cookset" type="text" inputmode="decimal" placeholder="예: 300g 또는 0.3kg" data-group="extra">
+        </div>
+
+        <div class="row">
+          <label for="extra-headlamp">헤드램프</label>
+          <input id="extra-headlamp" type="text" inputmode="decimal" placeholder="예: 90g" data-group="extra">
+        </div>
+
+        <div class="row">
+          <label for="extra-battery">예비배터리</label>
+          <input id="extra-battery" type="text" inputmode="decimal" placeholder="예: 200g" data-group="extra">
+        </div>
+
+        <div class="row">
+          <label for="extra-chair">의자</label>
+          <input id="extra-chair" type="text" inputmode="decimal" placeholder="예: 720g" data-group="extra">
+        </div>
+
+        <div class="row">
+          <label for="extra-table">테이블</label>
+          <input id="extra-table" type="text" inputmode="decimal" placeholder="예: 600g" data-group="extra">
+        </div>
+      </section>
+
+      <section class="card" id="accessoryCard">
+        <h2>액세서리</h2>
+        <div id="accessoryList"></div>
+
+        <div class="accessory-controls">
+          <button id="addAccessoryBtn" type="button">액세서리 추가</button>
+          <button id="removeAccessoryBtn" type="button" class="danger">마지막 액세서리 삭제</button>
+          <button id="clearAccessoryBtn" type="button" class="danger">액세서리 전체 삭제</button>
+        </div>
+
+        <div class="status" id="accessoryStatus"></div>
+      </section>
+
+      <section class="card total-card">
+        <h2>총 중량</h2>
+        <div class="total">
+          <div class="value" id="totalKg">0.00 kg</div>
+          <div class="sub" id="totalG">0 g</div>
+          <div class="status" id="parseStatus"></div>
+        </div>
+
+        <div class="footer">
+          입력값 중 단위 파싱이 불가능한 항목은 합산에서 제외합니다. (예: 문자만 입력, 잘못된 단위)
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    function parseWeightToGrams(raw) {
+      if (raw == null) return { grams: null, reason: "empty" };
+
+      const s = String(raw).trim().toLowerCase();
+      if (!s) return { grams: null, reason: "empty" };
+
+      const compact = s.replace(/\s+/g, "");
+
+      const m = compact.match(/^([0-9]+(?:\.[0-9]+)?)(kg|g)?$/);
+      if (!m) return { grams: null, reason: "invalid_format" };
+
+      const value = Number(m[1]);
+      if (!Number.isFinite(value)) return { grams: null, reason: "not_number" };
+
+      const unit = m[2] || "kg";
+      if (unit === "kg") return { grams: Math.round(value * 1000), reason: null };
+      if (unit === "g") return { grams: Math.round(value), reason: null };
+
+      return { grams: null, reason: "unknown_unit" };
+    }
+
+    function fmtKg(grams) {
+      const kg = grams / 1000;
+      return kg.toFixed(2) + " kg";
+    }
+
+    function fmtG(grams) {
+      return grams.toLocaleString("ko-KR") + " g";
+    }
+
+    const accessoryListEl = document.getElementById("accessoryList");
+    const accessoryStatusEl = document.getElementById("accessoryStatus");
+    const parseStatusEl = document.getElementById("parseStatus");
+    const totalKgEl = document.getElementById("totalKg");
+    const totalGEl = document.getElementById("totalG");
+
+    const addAccessoryBtn = document.getElementById("addAccessoryBtn");
+    const removeAccessoryBtn = document.getElementById("removeAccessoryBtn");
+    const clearAccessoryBtn = document.getElementById("clearAccessoryBtn");
+
+    function renumberAccessories() {
+      const rows = accessoryListEl.querySelectorAll(".row");
+      rows.forEach((row, idx) => {
+        const label = row.querySelector("label");
+        const input = row.querySelector("input");
+        const n = idx + 1;
+        const id = "acc-" + n;
+
+        label.textContent = "액세서리" + n;
+        label.setAttribute("for", id);
+
+        input.id = id;
+        input.setAttribute("data-acc-index", String(n));
+        input.placeholder = "예: 50g 또는 0.05kg";
+      });
+
+      const count = rows.length;
+      accessoryStatusEl.textContent = "현재 액세서리 항목 수: " + count + "개";
+    }
+
+    function addAccessoryRow() {
+      const idx = accessoryListEl.querySelectorAll(".row").length + 1;
+
+      const row = document.createElement("div");
+      row.className = "row";
+
+      const label = document.createElement("label");
+      label.textContent = "액세서리" + idx;
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.inputMode = "decimal";
+      input.placeholder = "예: 50g 또는 0.05kg";
+      input.setAttribute("data-group", "accessory");
+
+      row.appendChild(label);
+      row.appendChild(input);
+
+      accessoryListEl.appendChild(row);
+      renumberAccessories();
+
+      input.addEventListener("input", calculateTotal);
+      calculateTotal();
+    }
+
+    function removeAccessoryRow() {
+      const rows = accessoryListEl.querySelectorAll(".row");
+      if (rows.length === 0) return;
+      rows[rows.length - 1].remove();
+      renumberAccessories();
+      calculateTotal();
+    }
+
+    function clearAccessoryRows() {
+      accessoryListEl.innerHTML = "";
+      renumberAccessories();
+      calculateTotal();
+    }
+
+    function collectAllInputs() {
+      const all = Array.from(document.querySelectorAll('input[type="text"][data-group]'));
+      return all.map((el) => ({
+        el,
+        group: el.getAttribute("data-group"),
+        label: getLabelForInput(el),
+        raw: el.value
+      }));
+    }
+
+    function getLabelForInput(inputEl) {
+      const row = inputEl.closest(".row");
+      if (!row) return "(unknown)";
+      const label = row.querySelector("label");
+      return label ? label.textContent.trim() : "(unknown)";
+    }
+
+    function calculateTotal() {
+      const items = collectAllInputs();
+
+      let total = 0;
+      const invalid = [];
+
+      for (const it of items) {
+        const { grams, reason } = parseWeightToGrams(it.raw);
+
+        if (reason === "empty") {
+          it.el.style.borderColor = "var(--field-border)";
+          continue;
+        }
+
+        if (grams == null) {
+          invalid.push(it.label);
+          it.el.style.borderColor = "rgba(138,47,47,0.65)";
+          continue;
+        }
+
+        it.el.style.borderColor = "rgba(31,40,21,0.45)";
+        total += grams;
+      }
+
+      totalKgEl.textContent = fmtKg(total);
+      totalGEl.textContent = fmtG(total);
+
+      if (invalid.length > 0) {
+        parseStatusEl.innerHTML =
+          '<span class="warn">합산 제외(형식 오류): </span>' + invalid.join(", ");
+      } else {
+        parseStatusEl.innerHTML =
+          '<span class="ok">모든 입력이 정상 형식입니다.</span>';
+      }
+    }
+
+    document.querySelectorAll('input[type="text"][data-group]').forEach((el) => {
+      el.addEventListener("input", calculateTotal);
+    });
+
+    addAccessoryBtn.addEventListener("click", addAccessoryRow);
+    removeAccessoryBtn.addEventListener("click", removeAccessoryRow);
+    clearAccessoryBtn.addEventListener("click", clearAccessoryRows);
+
+    renumberAccessories();
+    calculateTotal();
+  </script>
+</body>
+</html>
